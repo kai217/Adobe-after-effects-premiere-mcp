@@ -16,9 +16,12 @@ Every rule here came from a real bug hit while building with this MCP.
 
 - Setting `layer.parent` in a script works like the UI: the child's rotation, scale and position are adjusted to compensate for the parent's current transform. If the parent is already rotated or scaled, children end up with odd rotation and scale (e.g. -10°). Parent first and animate the parent afterwards, or reset the child's rotation and scale after parenting.
 
+- `setTemporalEaseAtKey` needs one KeyframeEase per dimension for most properties, but only ONE for spatial properties (layer Position) and for effect point controls (e.g. the Transform effect's Position, a Ramp's Start/End), even though their value has 2 numbers. Passing the wrong count throws "Value array does not have N elements". `MK.ease` works this out for you; in your own code try 1 element when the value-length array is refused.
+- Effects added to a layer invalidate references to effects added before them ("Object is invalid"): `var t = addProperty('ADBE Geometry2'); addProperty('ADBE Motion Blur'); t.property(2)...` fails. Re-find each effect by name (`layer.property('ADBE Effect Parade').property('Whip Slide')`) after adding the next one.
+
 ## Shape layers and effects
 - Shape groups stack top-down: the first group in Contents draws on top. Add a background shape last, or `moveTo(1)` the group that must be on top.
-- A blur on a shape layer is clipped to the layer's content bounds, which shows as a faint hard-edged square. Add a large transparent rect ("Blur Bounds") or use `MK.halo`.
+- A blur on a shape layer is clipped to the layer's content bounds, which shows as a faint hard-edged square. Add a large rect ("Blur Bounds") with a Fill at 0% opacity (a rect with no Fill does not widen the layer) or use `MK.halo`.
 - The Glow effect shifts saturated colors (brand green turns cyan/white). For a soft glow in the true color, use a blurred duplicate underneath (`MK.halo`).
 - Track mattes (AE 2023+): `layer.setTrackMatte(matteLayer, TrackMatteType.ALPHA)`. The matte layer can sit anywhere and is hidden automatically.
 - A "liquid fill" clipped by a matte should have square corners and a flat top. Let the matte do the rounding.
@@ -49,6 +52,9 @@ Every rule here came from a real bug hit while building with this MCP.
 - Never force-quit After Effects (`taskkill /F`, End Task). On the next launch it offers Safe Mode, and Safe Mode loads no extensions, so the bridge is off. Close it normally (File > Exit, or `taskkill /IM AfterFX.exe` without `/F`), wait for the process to end, then open it with the project. `kai_doctor` reports Safe Mode.
 - Build scripts that can be run again: have the script remove what it made last time (by folder or name) and rebuild, so a batch that was cut short is simply run again.
 - Text in other languages: check that the font has the glyphs before setting the text (a missing glyph shows as a box or falls back silently). Measure each layer with `sourceRectAtTime` after setting it and fit by line breaks first, scale second; keep one scale for layers that belong together.
+
+## Starting After Effects
+- After a crash, After Effects opens "Crash Repair Options" before anything loads. Until it is answered no extension runs, so the bridge never connects, and a script sent with `AfterFX.exe -r` fails ("Unable to execute script. The Scripting plugin is not installed.") or starts a second After Effects. Run `ae_launch`: it answers Crash Repair with Continue (never Safe Mode), brings the app to the front so the headless bridge starts (it starts on ApplicationActivate), and waits until the bridge connects. Never run `AfterFX.exe -r` by hand to open the panel.
 
 ## Checking your work
 - Check at full resolution (`ae_preview` resolution 1) and zoom into edges. Quarter-res contact sheets hide clipped blurs, slivers and peeking shapes.

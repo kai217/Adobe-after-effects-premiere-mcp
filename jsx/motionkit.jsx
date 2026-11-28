@@ -91,8 +91,12 @@ MK.ease = function (p, inf, outf) {
   var sp = (p.propertyValueType == PropertyValueType.TwoD_SPATIAL || p.propertyValueType == PropertyValueType.ThreeD_SPATIAL);
   for (var k = 1; k <= p.numKeys; k++) {
     var d = (sp || p.propertyValueType == PropertyValueType.COLOR) ? 1 : (p.keyValue(k) instanceof Array ? p.keyValue(k).length : 1), a = [], b = [];
-    for (var j = 0; j < d; j++) { a.push(new KeyframeEase(0, inf || 80)); b.push(new KeyframeEase(0, outf || inf || 80)); }
-    p.setTemporalEaseAtKey(k, a, b);
+    var tries = [d, 1, 2, 3], done = false;
+    for (var q = 0; q < tries.length && !done; q++) {
+      a = []; b = [];
+      for (var j = 0; j < tries[q]; j++) { a.push(new KeyframeEase(0, inf || 80)); b.push(new KeyframeEase(0, outf || inf || 80)); }
+      try { p.setTemporalEaseAtKey(k, a, b); done = true; } catch (e) {} // effect point controls want 1 element, like spatial props
+    }
   }
   return p;
 };

@@ -34,7 +34,7 @@ async function ae(tool, args, code, { undo, timeoutSec, expectedProject, host = 
     log({ tool, args, ok: r.ok, ms: Date.now() - t0, error: r.error, project: r.project, mode: r.mode, undo: undo || null,
       code: (/_run_script$/.test(tool) || tool.startsWith('ae_library')) ? code.slice(0, 8000) : undefined,
       result: JSON.stringify(r.result ?? null).slice(0, 4000) });
-    if (!r.ok) throw new Error(`${r.error}${r.line ? ' (line ' + r.line + ')' : ''}`);
+    if (!r.ok) throw new Error(`${r.error}${r.line ? ' (line ' + r.line + (r.file ? ' of ' + r.file : '') + ')' : (r.file ? ' (in ' + r.file + ')' : '')}`);
     return r.result;
   } catch (e) {
     log({ tool, args, ok: false, ms: Date.now() - t0, error: String(e.message || e) });
@@ -85,6 +85,15 @@ tool('ae_status', 'Check that After Effects is reachable and report the open pro
     return text({ running: true, mode: hb.connected ? 'panel' : (cfg.lastWorkingMode || cfg.mode), bridge: describeBridge(hb, 'After Effects'), ...r });
   });
 
+tool('ae_launch', 'Start After Effects (or wake the one that is open) and wait until the KAI MCP Bridge is connected. Use it when a call says the bridge is not connected or a dialog is open, and at the start of a session if After Effects is closed. It answers known startup dialogs with their default button (Crash Repair Options -> Continue, never Safe Mode; a plain After Effects alert -> OK), brings the app to the front once so the bridge starts, and reports any other dialog by its title for a person to answer. Optional project: an .aep to open when starting After Effects. Windows only.',
+  { project: z.string().optional(), timeout_sec: z.number().optional(), dismiss_dialogs: z.boolean().optional() },
+  async ({ project, timeout_sec, dismiss_dialogs }) => {
+    const { aeLaunch } = await import('./lib/launch.js');
+    const r = await aeLaunch(cfg, { project, timeoutSec: timeout_sec || 240, dismissDialogs: dismiss_dialogs !== false });
+    log({ tool: 'ae_launch', args: { project, timeout_sec, dismiss_dialogs }, ok: r.ok, result: JSON.stringify(r).slice(0, 2000) });
+    return r.ok ? text(r) : fail((r.message || 'not connected') + (r.steps && r.steps.length ? ' Steps: ' + r.steps.join('; ') : ''));
+  });
+
 tool('ae_guide', 'Read this once per session before building or editing: the known After Effects scripting gotchas (ES3 limits, invalidated shape references, clipped blurs, Glow color shift, copyToComp limits, project-editing rules) and the MK.* motion-kit helpers available in every script.',
   {}, async () => {
     const g = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'docs', 'AE_GOTCHAS.md'), 'utf8');
@@ -132,8 +141,8 @@ tool('ae_check', 'Check a comp (and every comp nested in it) for problems: expre
           if (mn == 'ADBE Glo2') add('warn', c, L, 'Glow effect: shifts saturated colors toward white/cyan; consider MK.halo');
           if (L.matchName == 'ADBE Vector Layer' && /Gaussian Blur|Box Blur|Fast Blur|Glo2|Camera Lens Blur/.test(mn + ' ' + fx.property(f).name)) {
             var r = null; try { r = L.sourceRectAtTime(L.inPoint, false); } catch (e) {}
-            var pad = false; try { var rv = L.property('ADBE Root Vectors Group'); for (var g = 1; g <= rv.numProperties && !pad; g++) { var G = rv.property(g); if (G.matchName != 'ADBE Vector Group') continue; var cv = G.property('ADBE Vectors Group'); var shp = false, vis = false; for (var q = 1; q <= cv.numProperties; q++) { var Q = cv.property(q); if (/Shape - (Rect|Ellipse|Group)/.test(Q.matchName)) shp = true; if (Q.matchName == 'ADBE Vector Graphic - Fill' && Q.enabled && Q.property('ADBE Vector Fill Opacity').value > 0) vis = true; if (Q.matchName == 'ADBE Vector Graphic - Stroke' && Q.enabled && Q.property('ADBE Vector Stroke Opacity').value > 0) vis = true; } if (shp && !vis) pad = true; } } catch (e) {}
-            if (!pad && r && (r.width < c.width * 1.2 || r.height < c.height * 1.2)) add('warn', c, L, 'blur on a shape layer is clipped to its content bounds (' + Math.round(r.width) + 'x' + Math.round(r.height) + '), which shows as a hard square edge; add a large transparent rect (MK.halo does this)'); } }
+            var pad = false; try { var rv = L.property('ADBE Root Vectors Group'); for (var g = 1; g <= rv.numProperties && !pad; g++) { var G = rv.property(g); if (G.matchName != 'ADBE Vector Group') continue; var cv = G.property('ADBE Vectors Group'); var shp = false, vis = false, hasFill = false; for (var q = 1; q <= cv.numProperties; q++) { var Q = cv.property(q); if (/Shape - (Rect|Ellipse|Group)/.test(Q.matchName)) shp = true; if (Q.matchName == 'ADBE Vector Graphic - Fill' && Q.enabled) { hasFill = true; if (Q.property('ADBE Vector Fill Opacity').value > 2) vis = true; } if (Q.matchName == 'ADBE Vector Graphic - Stroke' && Q.enabled && Q.property('ADBE Vector Stroke Opacity').value > 0) vis = true; } if (shp && hasFill && !vis) pad = true; } } catch (e) {}
+            if (!pad && r && (r.width < c.width * 1.2 || r.height < c.height * 1.2)) add('warn', c, L, 'blur on a shape layer is clipped to its content bounds (' + Math.round(r.width) + 'x' + Math.round(r.height) + '), which shows as a hard square edge; add a large rect with a Fill at 0% opacity; a rect with no Fill does not widen the layer (MK.halo does this)'); } }
         visitProps(L, c, L);
         if (ARGS.nested !== false && L.source && L.source instanceof CompItem) checkComp(L.source); } }
     checkComp(root);

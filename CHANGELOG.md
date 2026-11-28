@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added (startup)
+- `ae_launch`: starts After Effects (visible, maximized) or wakes the open one, answers known startup dialogs with their default button (Crash Repair Options -> Continue, never Safe Mode; a plain alert -> OK), un-hides a main window that was started hidden, brings the app to the front once so the headless bridge starts, and waits until the bridge connects. Other dialogs are reported by title for a person to answer. Windows only.
+
+### Fixed
+- With `mode: "panel"` and the bridge not connected, a call queued the job and after 10 s reported "stopped responding while running this job (bridge heartbeat lost)", which pointed at a crash that had not happened. It now fails at once, says the bridge is not connected (or names the dialog that is open) and points to `ae_launch`. Direct mode no longer sends `AfterFX.exe -r` into an open dialog (that failed with "The Scripting plugin is not installed" or started a second After Effects).
+- Script errors raised inside a file loaded with `$.evalFile` now name that file: "(line 111 of sdm_helpers.jsx)".
+- `ae_check` blur test: a rect with no Fill was counted as blur padding but does not widen the layer (real clipped blurs were missed), and padding with a 1% Fill was flagged although it works. Measured in AE 27: any Fill, even 0%, widens `sourceRectAtTime`; no Fill does not.
+- `MK.ease` falls back to a one-element ease for effect point controls (Transform effect Position, Ramp start/end), which refused a two-element ease.
+- AE_GOTCHAS: ease element count for spatial and effect-point properties, effect references invalidated by adding the next effect, new "Starting After Effects" section.
+
 ### Added (workflows)
 - `ae_library`: accepts `name` given inside `args` and keys wrapped in extra quotes (`"'FOCUS'"`), both seen from a local Gemma model that retried the same call ten times; the error now says where `name` goes.
 - `kai_workflow`: the whole editing process, step by step, one section per job type (start, broll, interview, motion, illustrator, reformat, revision, check, deliver, failures, small-models), from the new `docs/WORKFLOWS.md`. A machine can add its own house rules in `private/WORKFLOWS_PRIVATE.md` (git-ignored); they show up as `house`.

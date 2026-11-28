@@ -63,7 +63,7 @@ Two bridges, same file-queue design (any number of Claude sessions can share the
 - Queue and heartbeat files live in `%USERPROFILE%\KAI-AE-MCP-work` (only your user account can write there).
 
 ## Tools
-After Effects: ae_status, ae_guide, ae_check, ae_run_script, ae_project, ae_comp, ae_layer_props, ae_dump, ae_set, ae_layer,
+After Effects: ae_launch, ae_status, ae_guide, ae_check, ae_run_script, ae_project, ae_comp, ae_layer_props, ae_dump, ae_set, ae_layer,
 ae_preview, ae_compare, ae_import, ae_replace_footage, ae_save (versions), ae_open, ae_undo, ae_render, ae_build_master, ae_build_live (one step at a time, so the build can be watched),
 ae_library, ae_effects, ae_export_mogrt.
 
@@ -90,7 +90,7 @@ Every action is logged to `%USERPROFILE%\KAI-AE-MCP-work\logs\*.jsonl` (training
 
 ## Agent workflow
 0. `kai_workflow`: the whole process for the job type (B-roll, interview, motion graphics, Illustrator to AE to Premiere, reformat, revision rounds, QC, delivery), from `docs/WORKFLOWS.md`. House rules for one machine go in `private/WORKFLOWS_PRIVATE.md` (git-ignored).
-1. `ae_status` / `pr_status`: confirm the app is reachable and see the open project. If not, `kai_doctor`.
+1. `ae_status` / `pr_status`: confirm the app is reachable and see the open project. If After Effects is closed, stuck on a startup dialog or not connected, `ae_launch`; if that fails, `kai_doctor`.
 2. `ae_guide` / `pr_guide`: read the known gotchas once per session.
 3. On real projects, save a version first, duplicate the comp / clone the sequence, and edit the copy. Pass `expected_project`.
 4. Check visually: `ae_preview` at resolution 1 or `pr_preview`, then `ae_check`.
