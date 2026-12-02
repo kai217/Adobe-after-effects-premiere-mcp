@@ -63,6 +63,7 @@
     var lines = tail(FEED, 96 * 1024), byId = {}, list = [];
     for (var i = 0; i < lines.length; i++) {
       var e; try { e = JSON.parse(lines[i]); } catch (x) { continue; }
+      if (e.kind === 'chat') continue; // chat lines belong in the Chat tab
       if (e.kind === 'tool' && e.id) { if (byId[e.id]) { byId[e.id].ev = e; continue; } byId[e.id] = { ev: e }; list.push(byId[e.id]); }
       else list.push({ ev: e });
     }
