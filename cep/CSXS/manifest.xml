@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- KAI MCP Bridge: one CEP extension for After Effects (AEFT), Premiere Pro (PPRO) and Illustrator (ILST).
-     "panel" = Window > Extensions > KAI MCP Bridge (status, live activity feed, plan, Proceed / Deny questions). "headless" starts with the app so jobs run without opening anything. -->
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.kai.mcp.bridge" ExtensionBundleVersion="1.0.0" ExtensionBundleName="KAI MCP Bridge"
+<!-- AE MCP Bridge: one CEP extension for After Effects (AEFT), Premiere Pro (PPRO) and Illustrator (ILST).
+     "panel" = Window > Extensions > AE MCP Bridge (status, live activity feed, plan, Proceed / Deny questions). "headless" starts with the app so jobs run without opening anything. -->
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.kai.mcp.bridge" ExtensionBundleVersion="1.0.0" ExtensionBundleName="AE MCP Bridge"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
     <Extension Id="com.kai.mcp.bridge.panel" Version="1.0.0"/>
@@ -26,7 +26,7 @@
         <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>KAI MCP Bridge</Menu>
+          <Menu>AE MCP Bridge</Menu>
           <Geometry><Size><Height>520</Height><Width>340</Width></Size><MinSize><Height>160</Height><Width>240</Width></MinSize></Geometry>
         </UI>
       </DispatchInfo>

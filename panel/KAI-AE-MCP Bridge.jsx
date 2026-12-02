@@ -4,7 +4,7 @@
 (function (thisObj) {
   var home = Folder("~").fsName;
   var queue = new Folder(home + "/KAI-AE-MCP-work/queue");
-  var pal = (thisObj instanceof Panel) ? thisObj : new Window("palette", "KAI-AE-MCP Bridge", undefined, { resizeable: true });
+  var pal = (thisObj instanceof Panel) ? thisObj : new Window("palette", "AE MCP Bridge", undefined, { resizeable: true });
   pal.orientation = "column"; pal.alignChildren = ["fill", "top"];
   var status = pal.add("statictext", undefined, "Watching: " + queue.fsName, { multiline: true });
   var on = pal.add("checkbox", undefined, "Run jobs automatically"); on.value = true;

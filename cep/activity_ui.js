@@ -1,4 +1,4 @@
-/* KAI MCP Bridge panel: live activity feed (what Claude is doing), plan checklist, and Proceed / Deny questions.
+/* AE MCP Bridge panel: live activity feed (what Claude is doing), plan checklist, and Proceed / Deny questions.
  * Reads <workDir>/activity written by the MCP server (lib/activity.js). Only the visible panel draws; the headless copy skips this. */
 (function () {
   'use strict';

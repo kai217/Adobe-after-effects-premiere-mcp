@@ -1,4 +1,4 @@
-/* KAI MCP Bridge panel: chat with Claude right inside After Effects / Premiere Pro / Illustrator.
+/* AE MCP Bridge panel: chat with Claude right inside After Effects / Premiere Pro / Illustrator.
  * Each message runs Claude Code headless (`claude -p`) on this computer with ONLY this MCP server's tools (no shell, no file edits),
  * resuming the same session so the conversation continues. Uses the user's own Claude Code sign-in (Pro/Max) — no API key here.
  * Steps show live from the activity feed; Claude's replies stream into the chat. History: <workDir>/chat/history.jsonl */
@@ -65,11 +65,11 @@
 
   // ---------- files Claude Code reads ----------
   function writeSetup() {
-    var mcp = { mcpServers: { 'kai-ae-mcp': { command: findNode(), args: [path.join(ROOT, 'server.js')] } } };
+    var mcp = { mcpServers: { 'kai-ae-mcp': { command: findNode(), args: [path.join(ROOT, 'server.js')], env: { KAI_SOURCE: 'panel' } } } };
     fs.writeFileSync(path.join(DIR, 'mcp.json'), JSON.stringify(mcp, null, 1));
     var sys = [
       'You are Claude, working inside the user\'s Adobe apps through the kai-ae-mcp tools (After Effects, Premiere Pro, Illustrator).',
-      'The user is typing to you from the KAI MCP Bridge panel inside ' + APP + '. They see your replies in a small panel, so keep each reply to a few short sentences, no code unless asked.',
+      'The user is typing to you from the AE MCP Bridge panel inside ' + APP + '. They see your replies in a small panel, so keep each reply to a few short sentences, no code unless asked.',
       'For any job with more than two steps, call kai_plan first with every step, then update it as you go. Use kai_say for a one-line update between steps. Use kai_ask (Proceed / Deny in the panel) before anything hard to undo: overwriting or deleting files or comps, long renders.',
       'Call ae_status / pr_status / il_status and the matching *_guide once before editing. Work in duplicates of pre-comps, never change shared originals or slice the master comp. Check your work with preview frames before saying it is done.',
       'When you build anything in After Effects (a new comp, a title, graphics, animation), use ae_build_live: one layer or one visible change per step, with a short plain label, so the user watches each layer appear in the timeline. Use ae_run_script only for reading or for one small fix.',
@@ -98,18 +98,68 @@
     } catch (e) {}
     return '';
   }
+  // ---------- the same conversation from the Claude app / Claude Code (kai_chat events + their live steps) ----------
+  function feedTail(bytes) {
+    try {
+      var st = fs.statSync(FEED), start = Math.max(0, st.size - bytes), b = Buffer.alloc(st.size - start), fd = fs.openSync(FEED, 'r');
+      fs.readSync(fd, b, 0, b.length, start); fs.closeSync(fd);
+      var out = []; b.toString('utf8').split('\n').forEach(function (l, i) { if (!l || (i === 0 && start > 0)) return; try { out.push(JSON.parse(l)); } catch (e) {} });
+      return out;
+    } catch (e) { return []; }
+  }
+  var ext = [], extSteps = [], extBusy = false;
+  function readExternal() {
+    var evs = feedTail(160 * 1024), chats = [], steps = [], byId = {}, lastT = 0;
+    evs.forEach(function (e) {
+      if (e.source === 'panel') return;
+      if (e.kind === 'chat') chats.push({ t: e.t, role: e.role === 'user' ? 'user' : 'claude', text: e.text, ext: true });
+      else if (e.kind === 'tool' || e.kind === 'say' || e.kind === 'plan') {
+        if (e.kind === 'tool' && e.id) { if (byId[e.id]) { byId[e.id].ev = e; } else { byId[e.id] = { ev: e }; steps.push(byId[e.id]); } }
+        else steps.push({ ev: e });
+        lastT = Math.max(lastT, e.t);
+      }
+    });
+    ext = chats.slice(-40);
+    var lastChat = ext.length ? ext[ext.length - 1].t : 0;
+    extSteps = steps.filter(function (s) { return s.ev.t > lastChat - 1000; }).slice(-4);
+    extBusy = steps.length && Date.now() - lastT < 20000 && (steps[steps.length - 1].ev.status === 'running' || Date.now() - lastT < 8000);
+  }
+  function stepsHtml(list) {
+    return list.map(function (s) {
+      var e = s.ev, st = e.status === 'running' ? 'run' : e.status === 'error' ? 'err' : 'ok';
+      return '<div class="st ' + st + '"><i></i>' + esc(e.text || '') + (e.app ? ' <span class="tag ' + e.app + '">' + e.app.toUpperCase() + '</span>' : '') + '</div>';
+    }).join('');
+  }
+  var panelSteps = [];
+  function readPanelSteps() {
+    var byId = {}, list = [];
+    feedTail(64 * 1024).forEach(function (e) {
+      if (e.source !== 'panel' || e.t < runStart || !(e.kind === 'tool' || e.kind === 'say')) return;
+      if (e.kind === 'tool' && e.id) { if (byId[e.id]) byId[e.id].ev = e; else { byId[e.id] = { ev: e }; list.push(byId[e.id]); } } else list.push({ ev: e });
+    });
+    panelSteps = list.slice(-4);
+  }
+
   function draw() {
     var h = '';
-    if (!msgs.length && !child) h = '<div class="hint">Ask for anything in ' + esc(APP) + ', Premiere or Illustrator. Example: "Make the hex cluster in S03 20% bigger."</div>';
-    msgs.slice(-40).forEach(function (m) {
-      if (m.role === 'user') h += '<div class="msg you">' + esc(m.text) + '</div>';
+    if (!msgs.length && !ext.length && !child) h = '<div class="hint">Ask for anything in ' + esc(APP) + ', Premiere or Illustrator. Example: "Make the hex cluster in S03 20% bigger."</div>';
+    var all = msgs.slice(-40).concat(ext).sort(function (a, b) { return (a.t || 0) - (b.t || 0); }).slice(-50);
+    all.forEach(function (m) {
+      var via = m.ext ? '<div class="m">Claude app</div>' : '';
+      if (m.role === 'user') h += '<div class="msg you' + (m.ext ? ' ext' : '') + '">' + esc(m.text) + via + '</div>';
+      else if (m.ext) h += '<div class="msg cl ext">' + esc(m.text).replace(/\n/g, '<br>') + via + '</div>';
       else if (m.role === 'error') h += '<div class="msg err">' + esc(m.text) + '</div>';
       else h += '<div class="msg cl">' + esc(m.text).replace(/\n/g, '<br>') + (m.meta ? '<div class="m">' + esc(m.meta) + '</div>' : '') + '</div>';
     });
     if (child) {
       if (live) h += '<div class="msg cl">' + esc(live).replace(/\n/g, '<br>') + '</div>';
       h += '<div class="working"><svg class="ic spin" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#f5d16b" stroke-width="1.6" stroke-dasharray="18 10"/></svg>' + esc(working || 'Thinking…') + '</div>';
+      if (panelSteps.length) h += '<div class="steps">' + stepsHtml(panelSteps) + '</div>';
+    } else if (extBusy || extSteps.length) {
+      if (extBusy) h += '<div class="working"><svg class="ic spin" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#f5d16b" stroke-width="1.6" stroke-dasharray="18 10"/></svg>Claude app is working</div>';
+      if (extSteps.length) h += '<div class="steps">' + stepsHtml(extSteps) + '</div>';
     }
+    if (!msgs.length && ext.length && h.indexOf('class="hint"') >= 0) h = h.replace(/<div class="hint">[\s\S]*?<\/div>/, '');
     var box = el('chatLog'); box.innerHTML = h;
     // keep the newest visible: drop old messages off the top until it fits
     while (box.scrollHeight > box.clientHeight && box.children.length > 1) box.removeChild(box.firstChild);
@@ -200,7 +250,13 @@
   input.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!child) { var v = input.value; input.value = ''; send(v); } }
   });
-  setInterval(function () { if (child) { var s = lastStep(); if (s) working = s; draw(); } }, 700);
+  var lastKey = '';
+  setInterval(function () {
+    readExternal();
+    if (child) { var s = lastStep(); if (s) working = s; readPanelSteps(); }
+    var key = (child ? 'c' + working + panelSteps.length + JSON.stringify(panelSteps.map(function (x) { return x.ev.status; })) : '') + ext.length + ':' + (ext.length ? ext[ext.length - 1].t : 0) + ':' + extBusy + ':' + extSteps.map(function (x) { return x.ev.t + x.ev.status; }).join(',');
+    if (key !== lastKey) { lastKey = key; draw(); }
+  }, 700);
 
   // ---------- prompt drop-in ----------
   // A prompt saved as <workDir>/chat/inbox-<APP>.txt (APP = ILST, AEFT or PPRO) or inbox.txt is typed into this
@@ -219,7 +275,7 @@
   setInterval(function () {
     if (child || typing) return;
     var t = takeInbox(); if (!t || !(t = t.trim())) return;
-    try { if (!document.body.classList.contains('live')) document.querySelector('.tab[data-p="chatPane"]').click(); } catch (e) {} // Live view already shows the chat
+    try { document.querySelector('.tab[data-p="chatPane"]').click(); } catch (e) {}
     typing = true; input.value = ''; var i = 0, step = Math.max(1, Math.round(t.length / 120));
     var timer = setInterval(function () {                           // type it out so a screen recording shows the prompt
       i = Math.min(t.length, i + step); input.value = t.slice(0, i); input.scrollTop = input.scrollHeight;
