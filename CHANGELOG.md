@@ -1,8 +1,5 @@
 # Changelog
 
-## 2026-12-03
-- New: **KAI Bridge for Copilot** (`bridge/`). A Chrome extension plus a localhost-only bridge so Microsoft 365 Copilot (Claude, GPT or Auto models) can drive this MCP: the model writes `KAI_CALL {...}`, the extension runs it locally and sends back `KAI_RESULT`. See `bridge/README.md`.
-
 ## Unreleased
 
 ### Added (startup)
